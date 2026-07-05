@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>仓颉星轨 — 古字二进制天文解析器</title>
+<style>
+  :root {
+    --bg: #0b1026;
+    --bg2: #111a35;
+    --panel: #0f1629;
+    --gold: #e9c46a;
+    --gold2: #f4a261;
+    --cyan: #2a9d8f;
+    --cyan2: #00e5ff;
+    --text: #c8d6e5;
+    --muted: #7a8ba3;
+    --border: #1e3a5f;
+    --kundark: #b8860b;
+    --qiandark: #006e80;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(ellipse at 50% 0%, #121d3a 0%, #0b1026 60%);
+    color: var(--text);
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header {
+    text-align: center;
+    padding: 30px 0 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  header h1 {
+    font-family: serif;
+    font-size: 32px;
+    color: var(--gold);
+    letter-spacing: 8px;
+    text-shadow: 0 0 20px rgba(233,196,106,0.25);
+  }
+  header p {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 8px;
+    letter-spacing: 2px;
+  }
+  .input-bar {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .input-bar input {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--gold);
+    padding: 12px 18px;
+    font-size: 20px;
+    width: 280px;
+    border-radius: 8px;
+    outline: none;
+    text-align: center;
+    letter-spacing: 4px;
+    transition: border-color .2s;
+  }
+  .input-bar input:focus { border-color: var(--gold); }
+  .input-bar button {
+    background: linear-gradient(135deg, #1e3a5f, #0f1629);
+    border: 1px solid var(--border);
+    color: var(--gold);
+    padding: 12px 28px;
+    font-size: 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all .2s;
+  }
+  .input-bar button:hover {
+    border-color: var(--gold);
+    box-shadow: 0 0 12px rgba(233,196,106,0.15);
+  }
+  .cards { display: grid; gap: 16px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .card h2 {
+    font-family: serif;
+    color: var(--gold2);
+    font-size: 18px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h2 .tag {
+    font-size: 11px;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    padding: 1px 8px;
+    border-radius: 20px;
+    font-family: sans-serif;
+  }
+  .bit-line {
+    font-family: "Courier New", monospace;
+    font-size: 15px;
+    color: var(--gold);
+    letter-spacing: 3px;
+    margin: 8px 0;
+    word-break: break-all;
+  }
+  .stroke-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  .stroke-table th, .stroke-table td {
+    padding: 6px 8px;
+    text-align: left;
+    border-bottom: 1px solid rgba(30,58,95,0.4);
+  }
+  .stroke-table th { color: var(--muted); font-weight: normal; }
+  .sym-kun { color: var(--gold); }
+  .sym-qian { color: var(--cyan2); }
+  .hex-chain { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .hex-chip {
+    background: rgba(30,58,95,0.35);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    color: var(--text);
+  }
+  .hex-chip .name { color: var(--gold); font-weight: bold; }
+  .reading {
+    margin-top: 10px;
+    padding: 12px 14px;
+    background: rgba(7,12,28,0.6);
+    border-left: 3px solid var(--gold);
+    border-radius: 0 8px 8px 0;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text);
+  }
+  .star-map {
+    font-family: "Courier New", monospace;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--muted);
+    margin-top: 10px;
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+  .sym-kun { color: var(--gold); }
+  .sym-qian { color: var(--cyan2); }
+  .star-map .k { color: var(--gold); }
+  .star-map .q { color: var(--cyan2); }
+  .compound-title {
+    text-align: center;
+    color: var(--gold);
+    font-family: serif;
+    font-size: 20px;
+    letter-spacing: 6px;
+    margin: 24px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .hidden { display: none; }
+  .canvas-wrap {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .canvas-wrap canvas {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #060a18;
+  }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 40px;
+    padding-bottom: 20px;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>仓颉星轨</h1>
+    <p>横━为坤（0）· 竖┃为乾（1）· 撇╲为坤（0）· 捺╱为乾（1）</p>
+  </header>
+
+  <div class="input-bar">
+    <input id="inputChars" type="text" maxlength="8" placeholder="输入汉字" value="">
+    <button onclick="runAnalysis()">观星</button>
+  </div>
+
+  <div id="output" class="cards"></div>
+
+  <footer>纯前端运行 · 无大模型 · 无网络依赖</footer>
+</div>
+
+<script>
+// ============================================================
+// 官方笔顺数据库（加载同目录 strokes.json）
+// ============================================================
+let OFFICIAL_DB = null;
+let DB_READY = false;
+let DB_LOADING = false;
+
+async function loadOfficialDb() {
+  if (DB_READY || DB_LOADING) return;
+  DB_LOADING = true;
+  try {
+    const res = await fetch('strokes.json');
+    if (!res.ok) throw new Error('fetch failed');
+    const db = await res.json();
+    // 只保留 CJK 常用汉字区
+    const filtered = {};
+    for (const ch in db) {
+      const cp = ch.codePointAt(0);
+      if (cp >= 0x4E00 && cp <= 0x9FFF && db[ch].medians) {
+        filtered[ch] = db[ch].medians;
+      }
+    }
+    OFFICIAL_DB = filtered;
+    DB_READY = true;
+    console.log(`[仓颉星轨] 官方笔顺库已加载: ${Object.keys(filtered).length} 字`);
+  } catch (e) {
+    console.warn('[仓颉星轨] 无法加载官方笔顺库，将使用 Canvas 骨架化模式', e);
+    OFFICIAL_DB = {};
+    DB_READY = true;
+  }
+}
+
+// 页面加载时尝试加载
+loadOfficialDb();
+
+// ============================================================
+// 六十四卦
+// ============================================================
+const HEXAGRAMS = [
+  "坤","剥","比","观","豫","晋","萃","否",
+  "谦","艮","蹇","渐","小过","旅","咸","遁",
+  "师","蒙","坎","涣","解","未济","困","讼",
+  "升","蛊","井","巽","恒","鼎","大过","姤",
+  "复","颐","屯","益","震","噬嗑","随","无妄",
+  "明夷","贲","既济","家人","丰","离","革","同人",
+  "临","损","节","中孚","归妹","睽","兑","履",
+  "泰","大畜","需","小畜","大壮","大有","夬","乾"
+];
+
+const HEXAGRAM_MEANINGS = {
+  "坤": "地势坤，厚德载物；象大地广袤，万物归藏",
+  "剥": "山附于地，剥；象秋末叶落，阳气将尽",
+  "比": "地上有水，比；象亲附聚合，水乳交融",
+  "观": "风行地上，观；象登高望远，省察四方",
+  "豫": "雷出地奋，豫；象春雷惊蛰，乐以忘忧",
+  "晋": "明出地上，晋；象日出扶桑，步步高升",
+  "萃": "泽上于地，萃；象众流归海，汇聚英华",
+  "否": "天地不交，否；象阴阳隔绝，闭塞不通",
+  "谦": "地中有山，谦；象藏锋守拙，卑以自牧",
+  "艮": "兼山艮；象两山对峙，止步静观",
+  "蹇": "山上有水，蹇；象行路艰险，反身修德",
+  "渐": "山上有木，渐；象鸿雁南飞，循序渐进",
+  "小过": "山上有雷，小过；象飞鸟遗音，矫枉过正",
+  "旅": "山上有火，旅；象羁旅客途，明慎用刑",
+  "咸": "山上有泽，咸；象少男少女，感而遂通",
+  "遁": "天下有山，遁；象远避小人，退守待机",
+  "师": "地中有水，师；象率众行险，以正治军",
+  "蒙": "山下出泉，蒙；象童蒙求道，果行育德",
+  "坎": "水洊至，习坎；象深渊连环，常德行习",
+  "涣": "风行水上，涣；象涣冰释冻，人心离散",
+  "解": "雷雨作，解；象雷雨交作，赦过宥罪",
+  "未济": "火在水上，未济；象事功未竟，慎辨居方",
+  "困": "泽无水，困；象处险困穷，致命遂志",
+  "讼": "天与水违行，讼；象上下相违，作事谋始",
+  "升": "地中生木，升；象树苗破土，积小高大",
+  "蛊": "山下有风，蛊；象腐草生虫，振民育德",
+  "井": "木上有水，井；象寒泉不竭，劳民劝相",
+  "巽": "随风巽；象命令如风，申命行事",
+  "恒": "雷风恒；象刚柔相济，立不易方",
+  "鼎": "木上有火，鼎；象鼎新革故，正位凝命",
+  "大过": "泽灭木，大过；象栋梁挠曲，独立不惧",
+  "姤": "天下有风，姤；象阴长阳消，不期而遇",
+  "复": "雷在地中，复；象冬至一阳，闭关静养",
+  "颐": "山下有雷，颐；象自求口实，慎言语节",
+  "屯": "云雷屯；象刚柔始交，万物初生",
+  "益": "风雷益；象损上益下，见善则迁",
+  "震": "洊雷震；象迅雷不及，恐惧修省",
+  "噬嗑": "雷电噬嗑；象咬合刑罚，明罚敕法",
+  "随": "泽中有雷，随；象春雷潜泽，随时作息",
+  "无妄": "天下雷行，无妄；象天命流行，不妄作为",
+  "明夷": "明入地中，明夷；象日入地底，晦其明也",
+  "贲": "山下有火，贲；象文明装饰，明庶政典",
+  "既济": "水在火上，既济；象事已成，思患预防",
+  "家人": "风自火出，家人；象内助外发，言有物行",
+  "丰": "雷电皆至，丰；象光明盛大，折狱致刑",
+  "离": "明两作，离；象日月丽天，继明照四方",
+  "革": "泽中有火，革；象水火相息，治历明时",
+  "同人": "天与火，同人；象类族辨物，同人于野",
+  "临": "泽上有地，临；象居高临下，教思无穷",
+  "损": "山下有泽，损；象惩忿窒欲，损下益上",
+  "节": "泽上有水，节；象水满则溢，制数度议",
+  "中孚": "泽上有风，中孚；象诚信感物，议狱缓死",
+  "归妹": "泽上有雷，归妹；象少女从长，永终知敝",
+  "睽": "上火下泽，睽；象二女同居，同而异化",
+  "兑": "丽泽兑；象朋友讲习，悦以先民",
+  "履": "上天下泽，履；象辨上下定，礼以行之",
+  "泰": "天地交，泰；象三阳开泰，财成辅相",
+  "大畜": "天在山中，大畜；象多识前言，蓄德厚积",
+  "需": "云上于天，需；象密云不雨，饮食宴乐",
+  "小畜": "风行天上，小畜；象风被八方，懿文蓄德",
+  "大壮": "雷在天上，大壮；象阳气壮盛，非礼勿履",
+  "大有": "火在天上，大有；象遏恶扬善，顺天休命",
+  "夬": "泽上于天，夬；象施禄及下，决而能和",
+  "乾": "天行健，君子以自强不息；象纯阳刚健，周而复始"
+};
+
+// ============================================================
+// 图像渲染与骨架化
+// ============================================================
+function renderCharToGrid(char, size = 320) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#000000';
+  ctx.font = `bold ${Math.floor(size * 0.72)}px "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(char, size / 2, size / 2 + size * 0.06);
+  const imgData = ctx.getImageData(0, 0, size, size);
+  const grid = new Array(size).fill(0).map(() => new Uint8Array(size));
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      grid[y][x] = imgData.data[i] < 128 ? 1 : 0;
+    }
+  }
+  return grid;
+}
+
+function skeletonize(grid) {
+  const H = grid.length, W = grid[0].length;
+  const skel = grid.map(row => new Uint8Array(row));
+  let changed = true;
+  function neighbors(y, x) {
+    let n = 0, trans = 0;
+    const p = [
+      skel[y-1]?.[x] ?? 0, skel[y-1]?.[x+1] ?? 0, skel[y]?.[x+1] ?? 0, skel[y+1]?.[x+1] ?? 0,
+      skel[y+1]?.[x] ?? 0, skel[y+1]?.[x-1] ?? 0, skel[y]?.[x-1] ?? 0, skel[y-1]?.[x-1] ?? 0
+    ];
+    for (let i = 0; i < 8; i++) n += p[i];
+    for (let i = 0; i < 8; i++) {
+      const a = p[i], b = p[(i+1)%8];
+      if (a === 0 && b === 1) trans++;
+    }
+    return { n, trans, p };
+  }
+  while (changed) {
+    changed = false;
+    const toRemove = [];
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (!skel[y][x]) continue;
+        const { n, trans, p } = neighbors(y, x);
+        if (n >= 2 && n <= 6 && trans === 1 && p[0]*p[2]*p[4] === 0 && p[2]*p[4]*p[6] === 0) {
+          toRemove.push([y, x]);
+        }
+      }
+    }
+    if (toRemove.length) { changed = true; toRemove.forEach(([y, x]) => skel[y][x] = 0); }
+    const toRemove2 = [];
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        if (!skel[y][x]) continue;
+        const { n, trans, p } = neighbors(y, x);
+        if (n >= 2 && n <= 6 && trans === 1 && p[0]*p[2]*p[6] === 0 && p[0]*p[4]*p[6] === 0) {
+          toRemove2.push([y, x]);
+        }
+      }
+    }
+    if (toRemove2.length) { changed = true; toRemove2.forEach(([y, x]) => skel[y][x] = 0); }
+  }
+  return skel;
+}
+
+// ============================================================
+// 笔画提取
+// ============================================================
+function countNeighbors(skel, y, x) {
+  let c = 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dy === 0 && dx === 0) continue;
+      if (skel[y+dy]?.[x+dx]) c++;
+    }
+  }
+  return c;
+}
+
+function extractStrokes(skel) {
+  const H = skel.length, W = skel[0].length;
+  const cross = new Array(H).fill(0).map(() => new Uint8Array(W));
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (skel[y][x] && countNeighbors(skel, y, x) > 2) cross[y][x] = 1;
+    }
+  }
+  const clean = skel.map((row, y) => row.map((v, x) => (v && !cross[y][x]) ? 1 : 0));
+  const label = new Array(H).fill(0).map(() => new Int32Array(W));
+  let compId = 1;
+  const comps = [];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (!clean[y][x] || label[y][x]) continue;
+      const stack = [[y, x]];
+      const coords = [];
+      label[y][x] = compId;
+      while (stack.length) {
+        const [cy, cx] = stack.pop();
+        coords.push([cy, cx]);
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dy === 0 && dx === 0) continue;
+            const ny = cy + dy, nx = cx + dx;
+            if (ny >= 0 && ny < H && nx >= 0 && nx < W && clean[ny][nx] && !label[ny][nx]) {
+              label[ny][nx] = compId;
+              stack.push([ny, nx]);
+            }
+          }
+        }
+      }
+      if (coords.length >= Math.max(5, H / 25)) {
+        comps.push({ coords, area: coords.length });
+      }
+      compId++;
+    }
+  }
+  if (!comps.length) return [];
+  // PCA 角度 + 方向标签
+  function pcaAngle(coords) {
+    const n = coords.length;
+    let my = 0, mx = 0;
+    for (const [y, x] of coords) { my += y; mx += x; }
+    my /= n; mx /= n;
+    let cyy = 0, cxx = 0, cyx = 0;
+    for (const [y, x] of coords) {
+      const dy = y - my, dx = x - mx;
+      cyy += dy * dy; cxx += dx * dx; cyx += dy * dx;
+    }
+    cyy /= n; cxx /= n; cyx /= n;
+    const trace = cyy + cxx;
+    const det = cyy * cxx - cyx * cyx;
+    const l1 = trace/2 + Math.sqrt(Math.max(0, trace*trace/4 - det));
+    const l2 = trace/2 - Math.sqrt(Math.max(0, trace*trace/4 - det));
+    const lam = Math.abs(l1) > Math.abs(l2) ? l1 : l2;
+    let dy, dx;
+    if (Math.abs(cyx) < 1e-6) {
+      dy = 1; dx = 0;
+    } else {
+      dy = lam - cxx; dx = cyx;
+    }
+    let ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    ang = ((ang % 180) + 180) % 180;
+    return ang;
+  }
+  for (const c of comps) {
+    c.ang = pcaAngle(c.coords);
+    c.cy = c.coords.reduce((s, p) => s + p[0], 0) / c.coords.length;
+    c.cx = c.coords.reduce((s, p) => s + p[1], 0) / c.coords.length;
+    if (c.ang <= 30 || c.ang >= 150) c.dir = 'h';
+    else if (c.ang >= 60 && c.ang <= 120) c.dir = 'v';
+    else if (c.ang > 30 && c.ang < 60) c.dir = 'd';
+    else c.dir = 'p';
+  }
+  // 合并同方向连续碎片
+  const merged = [];
+  const used = new Set();
+  for (let i = 0; i < comps.length; i++) {
+    if (used.has(i)) continue;
+    const group = [comps[i]];
+    used.add(i);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (let j = 0; j < comps.length; j++) {
+        if (used.has(j) || comps[j].dir !== comps[i].dir) continue;
+        for (const g of group) {
+          let ok = false;
+          if (comps[i].dir === 'h') {
+            const ydiff = Math.abs(g.cy - comps[j].cy);
+            const xgap = Math.min(
+              Math.max(...g.coords.map(p=>p[1])) - Math.min(...comps[j].coords.map(p=>p[1])),
+              Math.max(...comps[j].coords.map(p=>p[1])) - Math.min(...g.coords.map(p=>p[1]))
+            );
+            if (ydiff < H * 0.06 && Math.abs(xgap) < W * 0.08) ok = true;
+          } else if (comps[i].dir === 'v') {
+            const xdiff = Math.abs(g.cx - comps[j].cx);
+            const ygap = Math.min(
+              Math.max(...g.coords.map(p=>p[0])) - Math.min(...comps[j].coords.map(p=>p[0])),
+              Math.max(...comps[j].coords.map(p=>p[0])) - Math.min(...g.coords.map(p=>p[0]))
+            );
+            if (xdiff < W * 0.06 && Math.abs(ygap) < H * 0.08) ok = true;
+          } else {
+            const dist = Math.hypot(g.cy - comps[j].cy, g.cx - comps[j].cx);
+            if (dist < H * 0.1) ok = true;
+          }
+          if (ok) { group.push(comps[j]); used.add(j); changed = true; break; }
+        }
+        if (changed) break;
+      }
+    }
+    const all = [];
+    for (const g of group) all.push(...g.coords);
+    // start = topmost (min y, then min x)
+    const top = all.reduce((a, b) => (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) ? a : b);
+    merged.push({ coords: all, start_y: top[0], start_x: top[1], area: all.length });
+  }
+  return merged;
+}
+
+function classifyAngle(ang) {
+  if (ang <= 22.5 || ang >= 157.5) return { bit: 0, label: "横", sym: "━" };
+  if (ang >= 67.5 && ang <= 112.5) return { bit: 1, label: "竖", sym: "┃" };
+  if (ang > 22.5 && ang < 67.5) return { bit: 1, label: "捺", sym: "╱" };
+  return { bit: 0, label: "撇", sym: "╲" };
+}
+
+function inferStrokeOrder(strokes) {
+  return strokes.slice().sort((a, b) => a.start_y - b.start_y || a.start_x - b.start_x);
+}
+
+// ============================================================
+// 卦象计算
+// ============================================================
+function bitsToHexagrams(bits) {
+  const res = [];
+  for (let i = 0; i < bits.length; i += 6) {
+    const chunk = bits.slice(i, i + 6).padEnd(6, '0');
+    const idx = parseInt(chunk.split('').reverse().join(''), 2);
+    res.push(HEXAGRAMS[idx]);
+  }
+  return res;
+}
+
+function maxRun(bits, val) {
+  let maxLen = 0, cur = 0;
+  for (const b of bits) {
+    if (b === val) { cur++; maxLen = Math.max(maxLen, cur); }
+    else cur = 0;
+  }
+  return maxLen;
+}
+
+function astroReading(bits) {
+  if (!bits) return ["（无数据）"];
+  const h = bits.split('0').length - 1;
+  const v = bits.split('1').length - 1;
+  const t = bits.length;
+  const r = v / t;
+  const max0 = maxRun(bits, '0');
+  const max1 = maxRun(bits, '1');
+  const lines = [`总象数 ${t}：坤 ${h} 象 / 乾 ${v} 象 ｜ 阴阳比 ${h}:${v}`];
+  if (r > 0.65) lines.push("阳气极盛，象天柱林立、紫微当空——严冬肃杀，君子以静制动");
+  else if (r > 0.55) lines.push("阳盛阴柔，象日躔北陆、白昼渐长——刚健有余，宜收敛锋芒");
+  else if (r < 0.35) lines.push("阴气极盛，象地载万物、厚德无疆——沉潜守藏，静待春回");
+  else if (r < 0.45) lines.push("阴盛阳微，象青龙蛰伏、春分未至——柔中蓄力，厚积薄发");
+  else lines.push("阴阳平衡，象天地交泰、四象调和——刚柔相济，动静咸宜");
+  if (max1 >= 4) lines.push(`乾连珠 ${max1} 象，象北斗连柄、群星聚垣，主聚合一气`);
+  if (max0 >= 4) lines.push(`坤连珠 ${max0} 象，象银河横贯、地平无垠，主涵养蓄势`);
+  const hexAll = bitsToHexagrams(bits);
+  if (hexAll.length) {
+    const start = hexAll[0], end = hexAll[hexAll.length - 1];
+    lines.push(`起卦「${start}」：${HEXAGRAM_MEANINGS[start] || ""}`);
+    if (end !== start) lines.push(`终卦「${end}」：${HEXAGRAM_MEANINGS[end] || ""}`);
+    else lines.push("首尾同卦，象周天循环、终而复始");
+  }
+  return lines;
+}
+
+function formatHexagrams(bits) {
+  const hx = bitsToHexagrams(bits);
+  if (!hx.length) return [];
+  const out = [`卦象链：${hx.join(' → ')}`];
+  for (const h of hx) out.push(`        「${h}」${HEXAGRAM_MEANINGS[h] || ""}`);
+  return out;
+}
+
+function glyphArt(bits, width = 8) {
+  const syms = { '0': '━', '1': '┃' };
+  const lines = [];
+  for (let i = 0; i < bits.length; i += width) {
+    const row = bits.slice(i, i + width);
+    const art = row.split('').map(b => `<span class="${b==='0'?'k':'q'}">${syms[b]}</span>`).join(' ');
+    lines.push(`  ${String(i).padStart(3)} │ ${art}`);
+  }
+  return lines.join('\n');
+}
+
+// ============================================================
+// 官方数据解析（优先）
+// ============================================================
+function classifyAngleMedian(median) {
+  const pts = median;
+  if (pts.length < 2) return { bit: 0, label: "横", sym: "━" };
+  const dx = pts[pts.length - 1][0] - pts[0][0];
+  const dy = pts[0][1] - pts[pts.length - 1][1]; // y-flip
+  let ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  ang = ((ang % 180) + 180) % 180;
+  return classifyAngle(ang);
+}
+
+function analyzeCharOfficial(char) {
+  const medians = OFFICIAL_DB[char];
+  if (!medians) return null;
+  const bitsArr = [];
+  const details = [];
+  for (let i = 0; i < medians.length; i++) {
+    const stroke = medians[i];
+    const cls = classifyAngleMedian(stroke);
+    bitsArr.push(String(cls.bit));
+    // 角度
+    let angStr = "";
+    if (stroke.length >= 2) {
+      const dx = stroke[stroke.length - 1][0] - stroke[0][0];
+      const dy = stroke[0][1] - stroke[stroke.length - 1][1];
+      let ang = Math.atan2(dy, dx) * 180 / Math.PI;
+      ang = ((ang % 180) + 180) % 180;
+      angStr = ang.toFixed(1);
+    }
+    // start point: topmost, then leftmost
+    const top = stroke.reduce((a, b) => (a[1] < b[1] || (a[1] === b[1] && a[0] < b[0])) ? a : b);
+    details.push({
+      idx: i + 1,
+      sy: top[1], sx: top[0],
+      sym: cls.sym, label: cls.label,
+      bit: cls.bit, bitLabel: cls.bit === 0 ? "0/坤" : "1/乾",
+      ang: angStr,
+      area: stroke.length
+    });
+  }
+  return { char, bits: bitsArr.join(''), details, n: medians.length, source: "official" };
+}
+
+// ============================================================
+// 主分析流程
+// ============================================================
+function analyzeChar(char) {
+  // 优先尝试官方数据
+  if (DB_READY && OFFICIAL_DB && OFFICIAL_DB[char]) {
+    return analyzeCharOfficial(char);
+  }
+  // Fallback: Canvas + 骨架化
+  const grid = renderCharToGrid(char, 320);
+  const skel = skeletonize(grid);
+  const strokes = extractStrokes(skel);
+  const ordered = inferStrokeOrder(strokes);
+  const bitsArr = [];
+  const details = [];
+  for (let i = 0; i < ordered.length; i++) {
+    const s = ordered[i];
+    // recompute angle from merged coords
+    const n = s.coords.length;
+    let my = 0, mx = 0;
+    for (const [y, x] of s.coords) { my += y; mx += x; }
+    my /= n; mx /= n;
+    let cyy = 0, cxx = 0, cyx = 0;
+    for (const [y, x] of s.coords) {
+      const dy = y - my, dx = x - mx;
+      cyy += dy * dy; cxx += dx * dx; cyx += dy * dx;
+    }
+    cyy /= n; cxx /= n; cyx /= n;
+    const trace = cyy + cxx;
+    const det = cyy * cxx - cyx * cyx;
+    const l1 = trace/2 + Math.sqrt(Math.max(0, trace*trace/4 - det));
+    let dy, dx;
+    if (Math.abs(cyx) < 1e-6) { dy = 1; dx = 0; }
+    else { dy = l1 - cxx; dx = cyx; }
+    let ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    ang = ((ang % 180) + 180) % 180;
+    const cls = classifyAngle(ang);
+    bitsArr.push(String(cls.bit));
+    details.push({
+      idx: i + 1,
+      sy: s.start_y, sx: s.start_x,
+      sym: cls.sym, label: cls.label,
+      bit: cls.bit, bitLabel: cls.bit === 0 ? "0/坤" : "1/乾",
+      ang: ang.toFixed(1),
+      area: s.area
+    });
+  }
+  return { char, bits: bitsArr.join(''), details, n: ordered.length };
+}
+
+// ============================================================
+// UI 渲染
+// ============================================================
+function buildCharCard(data) {
+  const bits = data.bits;
+  const hexLines = formatHexagrams(bits);
+  const reading = astroReading(bits);
+  const detailRows = data.details.map(d =>
+    `<tr>
+      <td>第${String(d.idx).padStart(2,'0')}笔</td>
+      <td>(${d.sy.toFixed(0)},${d.sx.toFixed(0)})</td>
+      <td><span class="${d.bit===0?'sym-kun':'sym-qian'}">${d.sym} ${d.label}</span></td>
+      <td>（${d.bitLabel}）</td>
+      <td>角度${d.ang}°</td>
+      <td>像素${d.area}</td>
+    </tr>`
+  ).join('');
+
+  const hexChips = bitsToHexagrams(bits).map(h =>
+    `<span class="hex-chip"><span class="name">${h}</span> · ${HEXAGRAM_MEANINGS[h]?.split('；')[0] || ''}</span>`
+  ).join('');
+
+  return `
+    <div class="card">
+      <h2>【${data.char}】<span class="tag">${data.n} 支笔画</span></h2>
+      <div class="bit-line">二进制：${bits}</div>
+      <div class="hex-chain">${hexChips}</div>
+      ${hexLines.map(l => `<div style="font-size:12px;color:var(--muted);margin:2px 0;">${l}</div>`).join('')}
+      <div class="reading">${reading.join('<br>')}</div>
+      <div class="star-map">${glyphArt(bits, 8)}</div>
+      <table class="stroke-table">
+        <tr><th>笔序</th><th>起点</th><th>笔画</th><th>卦爻</th><th>角度</th><th>像素</th></tr>
+        ${detailRows}
+      </table>
+    </div>
+  `;
+}
+
+function buildCompoundCard(datas) {
+  const allBits = datas.map(d => d.bits).join('');
+  const allHex = bitsToHexagrams(allBits);
+  const title = datas.map(d => d.char).join(' · ');
+  const reading = astroReading(allBits);
+  const hexChips = allHex.map(h =>
+    `<span class="hex-chip"><span class="name">${h}</span></span>`
+  ).join('');
+  return `
+    <div class="compound-title">★ 叠字成阵（${title}）</div>
+    <div class="card">
+      <div class="bit-line">连续二进制：${allBits}</div>
+      <div class="hex-chain">${hexChips}</div>
+      <div style="font-size:12px;color:var(--muted);margin:4px 0;">
+        卦象链：${allHex.map((h,i)=>`「${h}」${HEXAGRAM_MEANINGS[h]?.split('；')[1]||''}`).join('<br>')}
+      </div>
+      <div class="reading">${reading.join('<br>')}</div>
+      <div class="star-map">${glyphArt(allBits, 12)}</div>
+    </div>
+  `;
+}
+
+function runAnalysis() {
+  const input = document.getElementById('inputChars').value.trim();
+  const output = document.getElementById('output');
+  if (!input) { output.innerHTML = ''; return; }
+  const chars = Array.from(input).filter(c => /\p{Unified_Ideograph}/u.test(c));
+  if (!chars.length) { output.innerHTML = '<div class="card">请输入汉字</div>'; return; }
+
+  // 若数据库还在加载中，等待
+  if (!DB_READY) {
+    output.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">星图数据加载中，稍候再观……</div>';
+    const check = setInterval(() => {
+      if (DB_READY) {
+        clearInterval(check);
+        runAnalysis();
+      }
+    }, 100);
+    return;
+  }
+
+  output.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">观星仪运转中……</div>';
+
+  // 用 requestAnimationFrame 避免阻塞 UI
+  requestAnimationFrame(() => {
+    const results = [];
+    for (const ch of chars) {
+      try { results.push(analyzeChar(ch)); }
+      catch (e) { console.error(e); }
+    }
+    let html = '';
+    for (const r of results) html += buildCharCard(r);
+    if (results.length > 1) html += buildCompoundCard(results);
+    output.innerHTML = html;
+  });
+}
+
+// 回车触发
+document.getElementById('inputChars').addEventListener('keydown', e => {
+  if (e.key === 'Enter') runAnalysis();
+});
+</script>
+</body>
+</html>
